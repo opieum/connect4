@@ -1048,7 +1048,11 @@
                 const code = Math.random().toString(36).substring(2, 7).toUpperCase();
                 this.roomCode = code;
                 this.connected = false;
-                window.addEventListener('mock_join_packet', (e) => {
+                
+                // Clear any leftover network event listeners before binding
+                window.removeEventListener('mock_join_packet', this._onJoinBound);
+                
+                this._onJoinBound = (e) => {
                     if(e.detail.code === this.roomCode) {
                         this.connected = true;
                         setupMultiplayerArena('host', this.roomCode);
@@ -1056,20 +1060,25 @@
                         startTimer();
                         window.dispatchEvent(new CustomEvent('mock_accept_packet', {detail: {code: this.roomCode}}));
                     }
-                }, { once: true });
+                };
+                
+                window.addEventListener('mock_join_packet', this._onJoinBound);
                 return code;
             },
             joinRoom: function(code) {
                 this.roomCode = code.toUpperCase();
-                setTimeout(() => {
-                    window.dispatchEvent(new CustomEvent('mock_join_packet', {detail: {code: this.roomCode}}));
-                }, 300);
-                window.addEventListener('mock_accept_packet', (e) => {
+                
+                window.removeEventListener('mock_accept_packet', this._onAcceptBound);
+                this._onAcceptBound = (e) => {
                     if(e.detail.code === this.roomCode) {
                         this.connected = true;
                         setupMultiplayerArena('client', this.roomCode);
                     }
-                }, { once: true });
+                };
+                window.addEventListener('mock_accept_packet', this._onAcceptBound);
+
+                // Dispatch join event immediately so the other tab grabs it right away
+                window.dispatchEvent(new CustomEvent('mock_join_packet', {detail: {code: this.roomCode}}));
             },
             sendMove: function(col) {
                 window.dispatchEvent(new CustomEvent('mock_move_packet', {
@@ -1092,6 +1101,8 @@
                 this.roomCode = null;
                 isMatchActive = false;
                 stopTimer();
+                window.removeEventListener('mock_join_packet', this._onJoinBound);
+                window.removeEventListener('mock_accept_packet', this._onAcceptBound);
             }
         };
 
